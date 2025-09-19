@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Custom Image Resizer & Compressor</title>
+  <style>
+    /* ---------- Base Styles ---------- */
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #222;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      background: #fff;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      color: #555;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 15px;
+      transition: 0.2s ease;
+    }
+
+    input:focus, select:focus {
+      border-color: #007bff;
+      outline: none;
+      box-shadow: 0 0 6px rgba(0,123,255,0.3);
+    }
+
+    button {
+      background: #007bff;
+      color: white;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      margin-top: 10px;
+      border-radius: 8px;
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+
+    button:hover {
+      background: #0056b3;
+      transform: translateY(-2px);
+    }
+
+    .preview {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    #info {
+      margin-bottom: 12px;
+      font-size: 14px;
+      color: #444;
+    }
+
+    .download-btn {
+      display: inline-block;
+      background: #28a745;
+      color: white;
+      padding: 10px 18px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+
+    .download-btn:hover {
+      background: #1e7e34;
+      transform: translateY(-2px);
+    }
+
+    canvas { display: none; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 480px) {
+      .container {
+        padding: 18px;
+        border-radius: 10px;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      input, select, button {
+        font-size: 14px;
+        padding: 8px 10px;
+      }
+      .download-btn {
+        padding: 8px 14px;
+        font-size: 14px;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Custom Image Resizer & Compressor</h2>
+
+    <label for="imageInput">Upload Image:</label>
+    <input type="file" id="imageInput" accept="image/*">
+
+    <label>Custom Dimensions:</label>
+    <input type="number" id="widthInput" placeholder="Width (px)">
+    <input type="number" id="heightInput" placeholder="Height (px)">
+
+    <label>Target File Size:</label>
+    <div style="display:flex; gap:10px;">
+      <input type="number" id="sizeInput" placeholder="Size" style="flex:2;">
+      <select id="sizeUnit" style="flex:1;">
+        <option value="kb">KB</option>
+        <option value="mb">MB</option>
+      </select>
+    </div>
+
+    <label>Output Format:</label>
+    <select id="formatSelect">
+      <option value="image/jpeg">JPEG</option>
+      <option value="image/png">PNG</option>
+      <option value="image/webp">WEBP</option>
+    </select>
+
+    <button id="applyBtn">Resize & Compress</button>
+
+    <div class="preview">
+      <p id="info"></p>
+      <a id="downloadLink" class="download-btn" download="resized-image.jpg">Download Image</a>
+    </div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const imageInput = document.getElementById('imageInput');
+    const widthInput = document.getElementById('widthInput');
+    const heightInput = document.getElementById('heightInput');
+    const sizeInput = document.getElementById('sizeInput');
+    const sizeUnit = document.getElementById('sizeUnit');
+    const formatSelect = document.getElementById('formatSelect');
+    const applyBtn = document.getElementById('applyBtn');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const downloadLink = document.getElementById('downloadLink');
+    const info = document.getElementById('info');
+
+    let originalImage = null;
+
+    // Load image
+    imageInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          originalImage = img;
+          widthInput.value = img.width;
+          heightInput.value = img.height;
+          info.textContent = `Original: ${img.width}×${img.height}, ${(file.size/1024).toFixed(2)} KB`;
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Apply resize & compression
+    applyBtn.addEventListener('click', () => {
+      if (!originalImage) {
+        alert("Please upload an image first!");
+        return;
+      }
+
+      const targetWidth = parseInt(widthInput.value) || originalImage.width;
+      const targetHeight = parseInt(heightInput.value) || originalImage.height;
+      const format = formatSelect.value;
+
+      let targetSize = parseFloat(sizeInput.value);
+      if (sizeUnit.value === 'kb') targetSize *= 1024;
+      if (sizeUnit.value === 'mb') targetSize *= 1024 * 1024;
+
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+
+      // Aspect ratio safe drawing
+      const imgAspect = originalImage.width / originalImage.height;
+      const targetAspect = targetWidth / targetHeight;
+
+      let drawWidth, drawHeight, offsetX, offsetY;
+
+      if (imgAspect > targetAspect) {
+        drawWidth = targetWidth;
+        drawHeight = targetWidth / imgAspect;
+        offsetX = 0;
+        offsetY = (targetHeight - drawHeight) / 2;
+      } else {
+        drawHeight = targetHeight;
+        drawWidth = targetHeight * imgAspect;
+        offsetX = (targetWidth - drawWidth) / 2;
+        offsetY = 0;
+      }
+
+      ctx.fillStyle = "white"; 
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(originalImage, offsetX, offsetY, drawWidth, drawHeight);
+
+      // Compression loop
+      let quality = 1.0;
+      function compressLoop() {
+        return new Promise((resolve) => {
+          canvas.toBlob((blob) => {
+            if (blob.size > targetSize && quality > 0.1) {
+              quality -= 0.05;
+              canvas.toBlob((b2) => resolve(compressLoop()), format, quality);
+            } else {
+              resolve(blob);
+            }
+          }, format, quality);
+        });
+      }
+
+      compressLoop().then((finalBlob) => {
+        if (finalBlob.size < targetSize) {
+          const padding = new Uint8Array(targetSize - finalBlob.size).fill(0);
+          finalBlob = new Blob([finalBlob, padding], { type: finalBlob.type });
+        }
+
+        const url = URL.createObjectURL(finalBlob);
+        downloadLink.href = url;
+        downloadLink.download = `resized-image.${format.split('/')[1]}`;
+        info.textContent = `Final: ${targetWidth}×${targetHeight}, ${(finalBlob.size/1024).toFixed(2)} KB`;
+      });
+    });
+  </script>
+</body>
+</html>
+
